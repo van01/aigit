@@ -115,6 +115,45 @@ test('웹 손님 MCP: 로그인·도구·이벤트·무효화', { timeout: 90000
     assert.equal(got.filter((x) => x.j.name === 'room.message').length, n0)
     await api('POST', `rooms/${room.id}/tell`, { text: '모두에게 하는 말' }); for (let i = 0; i < 30 && got.filter((x) => x.j.name === 'room.message').length === n0; i++) await nap(100)
     assert.equal(got.filter((x) => x.j.name === 'room.message').length, n0 + 1)
+    // 듀엣은 자체 계정으로 DCR과 PKCE를 사용한다. Claude로 리디렉션하지 않고 응답까지만 검사한다.
+    const setup = await api('GET', 'setup/web')
+    assert.ok(setup.presets.some(p => p.id === 'duet' && p.name === '듀엣'))
+    const duet = await api('POST', 'setup/web/guest', { id: 'duet' })
+    assert.equal(duet.user, 'duet')
+    const pair = await api('POST', 'rooms', { kind: 'chat', who: ['duet', 'dots'].map(id => ({ machine: 'web', key: 'web:' + id })) })
+    const redirect_uri = 'https://claude.ai/api/mcp/auth_callback'
+    const client = await (await fetch(am.registration_endpoint, { method: 'POST', body: JSON.stringify({ client_name: 'Claude', redirect_uris: [redirect_uri] }) })).json()
+    const client_id = client.client_id
+    assert.ok(client_id)
+    const consent = await fetch(am.authorization_endpoint, { method: 'POST', redirect: 'manual',
+      body: new URLSearchParams({ ...qs, client_id, redirect_uri, user: duet.user, pass: duet.pass }) })
+    assert.equal(consent.status, 303)
+    const callback = new URL(consent.headers.get('location'))
+    assert.equal(callback.origin + callback.pathname, redirect_uri)
+    const dt = await tk({ grant_type: 'authorization_code', code: callback.searchParams.get('code'), code_verifier: ver, client_id, redirect_uri })
+    assert.ok(dt.access_token)
+    const duetCall = async (name, args = {}) => (await rpc('tools/call', { name, arguments: args }, dt.access_token)).result
+    assert.deepEqual((await duetCall('aigit_rooms')).structuredContent.rooms.map(x => x.room), [pair.id])
+    assert.ok((await duetCall('aigit_read', { room: room.id })).isError)
+    assert.ok((await duetCall('aigit_say', { room: room.id, text: '거부' })).isError)
+    const target = { room: pair.id }
+    await rpc('tools/call', { name: 'aigit_say', arguments: { ...target, text: '@듀엣 의견 줘' } })
+    const msg = (await duetCall('aigit_read', target)).structuredContent.messages.at(-1)
+    assert.equal(msg.from, '루미')
+    assert.equal(msg.text, '@듀엣 의견 줘')
+    assert.equal(msg.owner, false)
+    assert.ok((await duetCall('aigit_say', { ...target, text: '@루미 확인' })).structuredContent.ok)
+    // 닷츠의 웹훅은 성공하면 읽음 처리되므로 전달된 이벤트로 수신을 확인한다.
+    const delivered = () => got.find(x => x.j.data?.room === pair.id && x.j.data.text === '@루미 확인')
+    for (let i = 0; i < 40 && !delivered(); i++) await nap(100)
+    assert.ok(delivered())
+    const reply = delivered().j.data
+    assert.equal(reply.from, '듀엣')
+    assert.equal(reply.text, '@루미 확인')
+    await api('POST', 'setup/web/pass', { id: 'duet' })
+    assert.equal((await rpc('ping', {}, dt.access_token)).status, 401)
+    assert.ok((await rpc('ping', {})).result)
+
     // 새로 고침 토큰 → 새 토큰. 비밀번호를 새로 만들면 토큰 무효
     const tok2 = await tk({ grant_type: 'refresh_token', refresh_token: tok.refresh_token, client_id: reg.client_id }); assert.ok(tok2.access_token)
     assert.equal((await tk({ grant_type: 'refresh_token', refresh_token: tok.refresh_token })).error, 'invalid_grant')   // 한 번만

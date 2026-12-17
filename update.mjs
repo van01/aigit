@@ -1,4 +1,4 @@
-// 업데이트(12-02): 설정 화면의 버튼 한 번으로 GitHub 공개 저장소(beyondworks/aigit)의 최신 판을 받아 고정 자리(~/.agenttalk/app)에 넣고 다시 띄운다.
+// 업데이트(12-02): 설정 화면의 버튼 한 번으로 GitHub 공개 저장소(van01/aigit)의 최신 판을 받아 고정 자리(~/.agenttalk/app)에 넣고 다시 띄운다.
 // - 받기: GitHub가 주는 그 커밋의 묶음(tar.gz)을 내려받아 풀고, server.mjs·package.json이 있는지 확인한 뒤에만 넣는다.
 // - 넣기: 폴더를 통째로 바꾸지 않고 파일을 제자리에 덮어쓴다(윈도우는 돌고 있는 폴더 이름을 못 바꿈). 넣기 전에 지금 판을 .prev로 남겨, 실패하면 되돌린다.
 // - 개발 폴더(설정 "app"으로 직접 정한 자리)는 git으로 관리하므로 손대지 않는다.
@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process'
 import { appDir, version, newer } from './app.mjs'
 import { settings, HOME } from './settings.mjs'
 
-export const REPO = 'beyondworks/aigit'
+export const REPO = 'van01/aigit'
 const SKIP = new Set(['.git', 'test', 'node_modules', '.uploads', '.DS_Store', 'target'])
 const stampOf = (d) => { try { return fs.readFileSync(path.join(d, '.aigit-commit'), 'utf8').trim() } catch { return null } }
 // 오래 걸리는 명령은 서버를 멈추지 않게 따로 돌린다(검수 낮음: spawnSync가 서버 전체를 멈춤)

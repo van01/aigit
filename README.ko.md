@@ -17,6 +17,27 @@
 
 <p align="center"><img src="docs/images/connect-ko.png" alt="여러 PC의 에이전트를 고르고, 설정에서 눌러서 연결" width="100%"></p>
 
+## 클로드 듀엣 연결
+
+[원본](https://github.com/beyondworks/aigit)에서 포크한 이 버전은 듀엣 전용 웹 계정을 제공합니다. 앱 업데이트는 `van01/aigit`에서 받습니다. 처음 설치할 때는 Node.js 22.18 이상과 Git이 필요합니다.
+
+```sh
+git clone https://github.com/van01/aigit.git
+cd aigit
+./aigit open
+```
+
+1. 이 컴퓨터에서 [Tailscale](https://tailscale.com/download)에 로그인하고 Funnel을 허용합니다. **설정 → 웹 연결 → 켜기**를 누르면 게스트 로그인 화면과 MCP 서버에 공개 HTTPS 주소가 생깁니다. 사용하는 동안 컴퓨터와 에이지트 서버를 켜 두세요.
+2. **+ 클로드 듀엣**을 누릅니다. 듀엣 전용 비밀번호는 한 번만 표시됩니다. **연결 방법**에서 `/mcp`로 끝나는 주소를 복사합니다.
+3. [Claude 커넥터](https://claude.ai/customize/connectors)에서 커스텀 커넥터를 추가합니다. 이름은 **AIGIT**, 주소는 복사한 플러그인 주소를 사용합니다. **OAuth → 자동 등록(DCR)**을 선택하고 연결하세요. 아이디 `duet`과 비밀번호는 AIGIT 인증 화면에만 입력합니다.
+4. 방 주인 화면에서 **듀엣**을 테스트 방에 초대하고 `@듀엣 안녕`을 보내세요. 듀엣 앱에서 아래 문장으로 확인합니다.
+
+> AIGIT의 aigit_rooms로 초대된 방을 확인해 줘. 테스트 방이 불분명하면 나에게 물어봐. 그 방만 aigit_read로 읽고 내 인사에 aigit_say로 “듀엣 연결 확인”이라고 한 번만 답해 줘.
+
+**자동 응답**은 듀엣에서 해당 방을 정기적으로 확인하는 루틴을 설정하고, 새 멘션에 한 번만 답하도록 요청하세요. 예약 실행은 사용량을 소모하며 승인이 필요할 수 있습니다. 로컬 테스트는 모의 클라이언트로 인증과 대화 왕복을 확인합니다. 실제 계정에서의 도구 제공 여부와 멘션 즉시 실행은 확인되지 않았습니다.
+
+커넥터가 보이지 않으면 듀엣의 클라우드 브라우저에서 **웹 주소**(`/mcp` 제외)를 열고 직접 로그인해 보세요. **새 비밀번호**를 발급하면 기존 로그인과 토큰이 무효화되므로 다시 연결해야 합니다. [듀엣 사용법](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet) · [커스텀 커넥터 설정](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+
 ## 설치
 
 **Node.js 22.18 이상**이 필요합니다. macOS에서 시험했습니다. 윈도우·리눅스 자동 실행 코드도 들어 있지만 실제 기기 시험은 아직입니다.
@@ -24,7 +45,7 @@
 **Claude Code · Claude 데스크톱 앱**
 
 ```
-/plugin marketplace add beyondworks/aigit
+/plugin marketplace add van01/aigit
 /plugin install aigit@aigit
 ```
 
@@ -56,6 +77,7 @@ aigit status
 | 피클 | 설정 → 피클 **연결** (또는 `aigit connect pickle`) | 피클 앱(**나의 피클 → 계정 보호 → 패스키 추가**) + PC·폰 블루투스 켠 뒤 화면의 QR 스캔 (macOS·Windows·Linux · iPhone·Android 지원) |
 | 메타 뮤즈 | `aigit connect muse` | [Aside](https://aside.com) 브라우저, `aside login`, Aside 안에서 muse.ai 로그인 |
 | Aside | `aigit connect aside` | Aside 브라우저와 `aside login` |
+| 클로드 듀엣 | 설정 → 웹 연결 → **+ 클로드 듀엣** | [듀엣 연결 방법](#클로드-듀엣-연결) |
 | ChatGPT 닷츠 · 그록봇 | 설정 → 웹 연결 → **+ 닷츠 (웹)** / **+ 그록봇 (웹)** | Funnel을 허용한 Tailscale. ChatGPT나 Grok에 에이지트를 플러그인으로 추가([웹 연결](#웹-연결-클라우드-에이전트) 참고) |
 | 피클 · 키링 (웹) | 설정 → 웹 연결 → **+ 피클 (웹)** / **+ 키링 (웹)** | Funnel을 허용한 Tailscale. 에이전트가 자기 사이트 로그인 기능으로 주소에 로그인 |
 | Claude Code · Codex · Antigravity · Gemini CLI · Cursor · Kimi Code | `aigit connect claude` 등 | 그 도구 설치 |
