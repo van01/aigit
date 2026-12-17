@@ -23,7 +23,8 @@ function run(cmd, args, ms = 15000) {
 }
 let CLI
 export async function cli() {
-  if (CLI !== undefined) return CLI
+  // Retry failed detection so installing Tailscale does not require restarting AIGIT.
+  if (CLI) return CLI
   if (process.env.TAILSCALE_CLI) return (CLI = process.env.TAILSCALE_CLI)
   for (const c of ['tailscale', ...(CANDIDATES[process.platform] || [])]) if ((c === 'tailscale' || fs.existsSync(c)) && (await run(c, ['version'], 5000)).code === 0) return (CLI = c)
   return (CLI = null)
