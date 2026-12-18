@@ -43,9 +43,14 @@ async function api(method, p, { token = ownerToken(), body } = {}) {
 
 // ---- Aside repl 한 줄 실행기: 같은 repl을 계속 써서 muse.ai 탭(mp)을 붙잡아 둔다 ----
 class Repl {
-  constructor() { this.waits = new Map(); this.buf = ''; this.start() }
+  constructor() { this.queue = Promise.resolve(); this.waits = new Map(); this.buf = ''; this.start() }
   start() {
-    this.c = spawn(ASIDE, ['repl'], { stdio: ['pipe', 'pipe', 'pipe'] })
+    const args = ['repl', '--agent', 'muse', '--title', 'AIGIT Muse']
+    // Aside reads piped stdin as one script and waits for EOF. Use a PTY for the persistent session.
+    this.c = process.platform === 'win32'
+      ? spawn(ASIDE, args, { stdio: ['pipe', 'pipe', 'pipe'] })
+      : spawn('python3', [path.join(import.meta.dirname, 'scripts/aside-pty.py'), ASIDE, ...args], { stdio: ['pipe', 'pipe', 'pipe'] })
+    this.c.on('error', (e) => { this.dead = true; for (const [, w] of this.waits) w.reject(e); this.waits.clear() })
     this.c.stdout.on('data', (d) => this.feed(String(d)))
     this.c.stderr.on('data', () => {})
     this.c.on('exit', (code) => { log('aside repl 꺼짐', code); for (const [, w] of this.waits) w.reject(new Error('aside repl 꺼짐')); this.waits.clear(); this.dead = true })
@@ -55,21 +60,26 @@ class Repl {
     this.buf += t.replace(/\x1b\[[0-9;]*m/g, '')
     let i
     while ((i = this.buf.indexOf('\n')) >= 0) {
-      const line = this.buf.slice(0, i); this.buf = this.buf.slice(i + 1)
+      const line = this.buf.slice(0, i).replace(/\r/g, ''); this.buf = this.buf.slice(i + 1)
       const sd = /sessionDir:\s*(\S.*)$/.exec(line); if (sd) this.sessionDir = sd[1].trim()   // aside가 파일을 읽을 수 있는 곳(첨부 올리기용)
-      const m = /@@([0-9a-f]{12})([:!])(.*)$/.exec(line)
+      const m = /^@@([0-9a-f]{12})([:!])(.*)$/.exec(line)
       if (!m || !this.waits.has(m[1])) continue
       const w = this.waits.get(m[1]); this.waits.delete(m[1])
       let v; try { v = JSON.parse(m[3]) } catch { v = m[3] }
       m[2] === ':' ? w.resolve(v) : w.reject(new Error(String(v)))
     }
   }
-  run(body, timeoutMs = 110000) {   // body: async 함수 본문(한 줄로 보냄). return 값이 돌아온다
+  run(body, timeoutMs = 110000) {
+    const job = this.queue.then(() => this.execute(body, timeoutMs))
+    this.queue = job.catch(() => {})
+    return job
+  }
+  execute(body, timeoutMs = 110000) {   // body: async 함수 본문(한 줄로 보냄). return 값이 돌아온다
     if (this.dead) this.start()
     const id = crypto.randomBytes(6).toString('hex')
     const code = `try { const __r = await (async () => { ${body.replace(/\n/g, ' ')} })(); console.log('@@${id}:' + JSON.stringify(__r ?? null)) } catch (e) { console.log('@@${id}!' + JSON.stringify(String(e && e.message || e))) }`
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => { this.waits.delete(id); reject(new Error('aside repl 시간 초과')) }, timeoutMs)
+      const t = setTimeout(() => { this.waits.delete(id); this.c.kill(); reject(new Error('aside repl 시간 초과')) }, timeoutMs)
       this.waits.set(id, { resolve: (v) => { clearTimeout(t); resolve(v) }, reject: (e) => { clearTimeout(t); reject(e) } })
       this.c.stdin.write(code + '\n')
     })
